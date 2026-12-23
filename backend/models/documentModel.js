@@ -51,3 +51,17 @@ export async function modifierNombrePages(id, nombrePages) {
 
     return rows[0];
 }
+export async function trouverDocument(id, proprietaireId) {
+    const { rows } = await pool.query(
+        "SELECT * FROM documents WHERE id = $1 AND proprietaire_id = $2",
+        [id, proprietaireId]
+    );
+    return rows[0];
+}
+
+export async function supprimerDocument(id, proprietaireId) {
+    await pool.query(
+        "DELETE FROM documents WHERE id = $1 AND proprietaire_id = $2",
+        [id, proprietaireId]
+    );
+}

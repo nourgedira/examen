@@ -20,6 +20,7 @@ export async function extraireTextePDF(nomFichier) {
 
         return {
             texte: resultat.text,
+            pages: resultat.pages,
             nombrePages: informations.total
         };
     } finally {

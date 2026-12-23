@@ -52,8 +52,7 @@ def check_columns():
 
 
 def check_pdf_lib():
-    import fitz
-    return f"PyMuPDF {fitz.__doc__.splitlines()[0] if fitz.__doc__ else 'OK'}"
+import pymupdf    return f"PyMuPDF {fitz.__doc__.splitlines()[0] if fitz.__doc__ else 'OK'}"
 
 
 def check_embeddings():

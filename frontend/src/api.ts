@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL ?? "http://localhost:4000/api";
 
 export interface User { id: number; email: string; full_name: string; role: string }
 export interface Doc { id: number; filename: string; status: string; total_pages: number; size_bytes: number; created_at: string }
@@ -38,7 +38,7 @@ async function raw(path: string, options: RequestInit = {}): Promise<Response> {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    const detail = body?.detail;
+    const detail = body?.erreur ?? body?.detail;
     throw new Error(typeof detail === "string" ? detail : detail ? JSON.stringify(detail) : `Erreur ${res.status}`);
   }
   return res;
@@ -52,21 +52,55 @@ const json = (body: unknown): RequestInit => ({
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 });
 
-export const api = {
-  login: (email: string, password: string) =>
-    request<{ access_token: string; user: User }>("/auth/login", {
-      method: "POST", body: new URLSearchParams({ username: email, password }),
-    }),
-  register: (email: string, full_name: string, password: string) =>
-    request<User>("/auth/register", json({ email, full_name, password })),
-  me: () => request<User>("/auth/me"),
+type Utilisateur = { id: number; nom: string; email: string; role: string };
 
-  documents: () => request<Doc[]>("/documents"),
-  upload: (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    return request<Doc>("/documents/upload", { method: "POST", body: form });
+const versUser = (u: Utilisateur): User => ({
+  id: u.id, email: u.email, full_name: u.nom, role: u.role,
+});
+
+type DocumentNode = {
+  id: number; titre: string; nom_fichier: string;
+  nombre_pages: number | null; taille_octets: number; cree_le: string;
+};
+
+const versDoc = (d: DocumentNode): Doc => ({
+  id: d.id,
+  filename: d.nom_fichier,
+  status: "ready",
+  total_pages: d.nombre_pages ?? 0,
+  size_bytes: d.taille_octets,
+  created_at: d.cree_le,
+});
+
+export const api = {
+  login: async (email: string, password: string) => {
+    const data = await request<{ utilisateur: Utilisateur; token: string }>(
+      "/auth/login", json({ email, motDePasse: password })
+    );
+    return { access_token: data.token, user: versUser(data.utilisateur) };
   },
+  register: (email: string, full_name: string, password: string) =>
+    request("/auth/register", json({ nom: full_name, email, motDePasse: password })),
+  me: async () => {
+    const data = await request<{ utilisateur: Utilisateur }>("/auth/me");
+    return versUser(data.utilisateur);
+  },
+
+  documents: async () => {
+    const data = await request<{ documents: DocumentNode[] }>("/documents");
+    return data.documents.map(versDoc);
+  },
+  upload: async (file: File) => {
+    const form = new FormData();
+    form.append("titre", file.name.replace(/\.pdf$/i, ""));
+    form.append("fichier", file);
+    const data = await request<{ document: DocumentNode }>("/documents", {
+      method: "POST", body: form,
+    });
+    return versDoc(data.document);
+  },
+
+  // Routes pas encore vues dans le backend Node
   deleteDocument: (id: number) => request(`/documents/${id}`, { method: "DELETE" }),
   summary: (id: number, refresh = false) =>
     request<{ summary: string }>(`/documents/${id}/summary?refresh=${refresh}`),
